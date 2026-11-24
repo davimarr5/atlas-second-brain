@@ -177,7 +177,15 @@ def main():
     parser = argparse.ArgumentParser(description="ATLAS Convert — docx/pdf/pptx → .md")
     # Di base la inbox del vault, in entrata e in uscita: e' esclusa da git, quindi un
     # documento personale convertito non finisce su GitHub prima di essere sistemato.
-    inbox = str(Path(__file__).resolve().parents[1] / "ObsidianVault" / "inbox")
+    vault = Path(__file__).resolve().parents[1] / "ObsidianVault"
+    try:
+        import json
+        cfg = json.loads((vault.parent / "atlas-config.json").read_text(encoding="utf-8-sig"))
+        if isinstance(cfg, dict) and isinstance(cfg.get("vault_path"), str) and Path(cfg["vault_path"]).is_absolute():
+            vault = Path(cfg["vault_path"])
+    except (OSError, ValueError):
+        pass
+    inbox = str(vault / "inbox")
     parser.add_argument("--dir", "-d", help="Cartella sorgente (default: la inbox del vault)", default=inbox)
     parser.add_argument("--out", "-o", help="Cartella output (default: la inbox del vault)", default=inbox)
     parser.add_argument("--force", "-f", action="store_true", help="Sovrascrive file esistenti")

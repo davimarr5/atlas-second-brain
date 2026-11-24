@@ -5,7 +5,7 @@ Un programma di sincronizzazione (Syncthing, OneDrive...) puo' riportare la cart
 a una versione vecchia senza che nessuno se ne accorga: si perde lavoro, e un
 .gitignore tornato indietro fa pubblicare con `git add -A` le note private.
 
-Controlla sei cose, tutte in sola lettura:
+Controlla cinque cose, tutte in sola lettura:
   1. le esclusioni dei file privati sono ancora attive
   2. niente di sensibile e' tracciato o in stage (e il pre-commit e' attivo)
   3. nessun index.lock orfano che blocchi git in silenzio
@@ -125,8 +125,12 @@ def check_esclusioni(repo: Path):
 def check_tracciati(repo: Path):
     print(f"\n{BOLD}{C}2. File sensibili nel repository{RESET}")
     rc, tracked = git(repo, "ls-files")
-    rc2, staged = git(repo, "diff", "--cached", "--name-only")
-    tutti = [l for l in (tracked + "\n" + staged).splitlines() if l.strip()]
+    # Solo aggiunti o cambiati: un file privato tolto con `git rm --cached` e non
+    # ancora committato e' la correzione in corso, non un problema.
+    rc2, staged = git(repo, "diff", "--cached", "--name-only", "--diff-filter=ACMR")
+    _, tolti = git(repo, "diff", "--cached", "--name-only", "--diff-filter=D")
+    via = set(tolti.splitlines())
+    tutti = [l for l in (tracked + "\n" + staged).splitlines() if l.strip() and l not in via]
 
     spie = ("_privato/", "privato.db", ".env", "atlas-config.json", "claude/CLAUDE.md",
             "claude/memoria/", "memory/profilo.md", "sessioni/_raw/",
@@ -144,8 +148,10 @@ def check_tracciati(repo: Path):
         print(f"  {G}ok{RESET} {DIM}nessun file privato tracciato o in stage{RESET}")
 
     _, hooks = git(repo, "config", "--get", "core.hooksPath")
-    attivo = hooks.strip().replace("\\", "/").rstrip("/") == "scripts/hooks" or \
-        (repo / ".git" / "hooks" / "pre-commit").exists()
+    cartella = Path(hooks.strip()).expanduser() if hooks.strip() else repo / ".git" / "hooks"
+    if not cartella.is_absolute():
+        cartella = repo / cartella
+    attivo = (cartella / "pre-commit").is_file()
     if attivo:
         print(f"  {G}ok{RESET} {DIM}pre-commit attivo{RESET}")
     else:

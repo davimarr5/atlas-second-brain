@@ -15,7 +15,9 @@
 # Scavalcabile con `git commit --no-verify`, ma se ti serve, fermati a pensare.
 
 # core.quotepath=false: senza, i nomi con accenti escono tra virgolette e sfuggono.
-trovati=$(git -c core.quotepath=false diff --cached --name-only |
+# --diff-filter=ACMR: si guardano i file aggiunti o cambiati; togliere un file privato
+# dal repo (git rm --cached) deve passare.
+trovati=$(git -c core.quotepath=false diff --cached --name-only --diff-filter=ACMR |
     grep -E '(^|/)_privato/|privato\.db$|(^|/)\.env$|(^|/)secrets\.env$|(^|/)atlas-config\.json$|^claude/CLAUDE\.md$|^claude/memoria/|(^|/)memory/profilo\.md$|/sessioni/_raw/|^ObsidianVault/_atlas/|^ObsidianVault/inbox/' |
     grep -v '^ObsidianVault/inbox/README\.md$')
 

@@ -20,6 +20,7 @@ che usa Claude Code per spostare la sua cartella.
 """
 import json
 import os
+import re
 import shutil
 import sys
 from datetime import date
@@ -62,24 +63,41 @@ def backup(p: Path, prova: bool):
             print(f"  copia di sicurezza: {dest}")
 
 
-def sistema_hook(gruppi: list, voce: dict) -> str:
-    """'ok' se l'hook c'e' gia', 'aggiornato' se puntava a un Atlas in un'altra
-    cartella (lo riporta qui), 'aggiunto' se mancava."""
-    chiave = voce["command"].split('"')[-1].strip()  # es. "context"
+def _hook_di(gruppi: list):
     for g in gruppi:
-        if not isinstance(g, dict) or not isinstance(g.get("hooks"), list):
-            continue
-        for h in g["hooks"]:
-            if not isinstance(h, dict):
-                continue
-            c = str(h.get("command", "")).strip()
-            if c == voce["command"].strip():
-                return "ok"
-            if "atlas-session.py" in c and c.endswith(chiave):
-                h["command"] = voce["command"]
-                return "aggiornato"
-    gruppi.append({"hooks": [{"type": "command", **voce}]})
-    return "aggiunto"
+        if isinstance(g, dict) and isinstance(g.get("hooks"), list):
+            for h in g["hooks"]:
+                if isinstance(h, dict):
+                    yield h
+
+
+def _e_di_atlas(comando: str, chiave: str) -> bool:
+    """True se il comando lancia un file che si chiama esattamente atlas-session.py
+    con questo sottocomando (in qualsiasi cartella)."""
+    return re.search(r'(^|[\s"/\\])atlas-session\.py"?\s+' + re.escape(chiave) + r"\s*$",
+                     comando) is not None
+
+
+def sistema_hook(gruppi: list, voce: dict) -> str:
+    """Lascia un solo hook di Atlas per questo evento, con il percorso di questa cartella.
+    'ok' se era gia' cosi', 'aggiornato' se ce n'erano di un Atlas in un'altra cartella o
+    doppi, 'aggiunto' se mancava. Gli hook che non lanciano atlas-session.py restano."""
+    giusto = voce["command"].strip()
+    chiave = giusto.split('"')[-1].strip()  # es. "context"
+    di_atlas = [h for h in _hook_di(gruppi) if _e_di_atlas(str(h.get("command", "")).strip(), chiave)]
+    if not di_atlas:
+        gruppi.append({"hooks": [{"type": "command", **voce}]})
+        return "aggiunto"
+    tieni = next((h for h in di_atlas if str(h.get("command", "")).strip() == giusto), di_atlas[0])
+    if len(di_atlas) == 1 and tieni.get("command", "").strip() == giusto:
+        return "ok"
+    tieni["command"] = voce["command"]
+    via = {id(h) for h in di_atlas if h is not tieni}
+    for g in gruppi:
+        if isinstance(g, dict) and isinstance(g.get("hooks"), list):
+            g["hooks"] = [h for h in g["hooks"] if id(h) not in via]
+    gruppi[:] = [g for g in gruppi if not (isinstance(g, dict) and g.get("hooks") == [])]
+    return "aggiornato"
 
 
 def main():
@@ -97,6 +115,11 @@ def main():
         sys.exit("settings.json non contiene un oggetto JSON: sistemalo e rilancia. Niente e' stato cambiato.")
     if cfg.get("hooks") is not None and not isinstance(cfg["hooks"], dict):
         sys.exit("in settings.json 'hooks' non e' un oggetto: sistemalo e rilancia. Niente e' stato cambiato.")
+    for evento in HOOK_ATLAS:
+        v = (cfg.get("hooks") or {}).get(evento)
+        if v is not None and not isinstance(v, list):
+            sys.exit(f"in settings.json 'hooks.{evento}' non e' una lista: sistemalo e rilancia. "
+                     "Niente e' stato cambiato.")
     if not prova:
         CLAUDE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -121,8 +144,7 @@ def main():
         cfg["hooks"] = {}
     hooks = cfg["hooks"]
     for evento, h in HOOK_ATLAS.items():
-        if not isinstance(hooks.get(evento), list):
-            hooks[evento] = []
+        hooks.setdefault(evento, [])
         esito = sistema_hook(hooks[evento], h)
         if esito != "ok":
             cambiato.append(f"hook {evento} {esito}: {h['command']}")
