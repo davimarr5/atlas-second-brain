@@ -131,8 +131,8 @@ def main():
 
     _, stato = git(repo, "status", "--porcelain")
     if not stato.strip():
-        _, avanti = git(repo, "rev-list", "--count", f"origin/{RAMO}..HEAD")
-        if avanti.strip() not in ("", "0"):
+        rc_av, avanti = git(repo, "rev-list", "--count", f"origin/{RAMO}..HEAD")
+        if rc_av == 0 and avanti.strip() not in ("", "0"):
             push(repo)  # un push fallito in un giro precedente
         return 0
 
@@ -142,14 +142,15 @@ def main():
 
     git(repo, "add", "-A")
     if not repo_privata(repo):
-        # Senza una repo privata collegata la hot cache resta locale: il pre-commit la
-        # bloccherebbe e con lei tutto il salvataggio.
+        # Senza il flag la hot cache resta locale: il pre-commit la bloccherebbe e con lei
+        # tutto il salvataggio. (Se hot/.gitignore riammette _global.md senza flag, guard e'
+        # gia' critico e ci si ferma prima: l'installer scrive origin, poi il flag, poi hot/.gitignore.)
         git(repo, "reset", "-q", "--", "ObsidianVault/_atlas/hot")
     _, in_stage = git(repo, "diff", "--cached", "--name-only")
     file = in_stage.splitlines()
     if not file:
-        _, avanti = git(repo, "rev-list", "--count", f"origin/{RAMO}..HEAD")
-        if avanti.strip() not in ("", "0"):
+        rc_av, avanti = git(repo, "rev-list", "--count", f"origin/{RAMO}..HEAD")
+        if rc_av == 0 and avanti.strip() not in ("", "0"):
             push(repo)  # un push fallito in un giro precedente
         return 0
 
