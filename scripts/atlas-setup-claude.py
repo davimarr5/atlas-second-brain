@@ -74,7 +74,7 @@ def _hook_di(gruppi: list):
 def _e_di_atlas(comando: str, chiave: str) -> bool:
     """True se il comando lancia un file che si chiama esattamente atlas-session.py
     con questo sottocomando (in qualsiasi cartella)."""
-    return re.search(r'(^|[\s"/\\])atlas-session\.py"?\s+' + re.escape(chiave) + r"\s*$",
+    return re.search(r'(^|[\s"\'/\\])atlas-session\.py["\']?\s+' + re.escape(chiave) + r"\s*$",
                      comando) is not None
 
 
@@ -91,12 +91,16 @@ def sistema_hook(gruppi: list, voce: dict) -> str:
     tieni = next((h for h in di_atlas if str(h.get("command", "")).strip() == giusto), di_atlas[0])
     if len(di_atlas) == 1 and tieni.get("command", "").strip() == giusto:
         return "ok"
-    tieni["command"] = voce["command"]
+    tieni.update({"type": "command", **voce})
     via = {id(h) for h in di_atlas if h is not tieni}
+    svuotati = set()
     for g in gruppi:
         if isinstance(g, dict) and isinstance(g.get("hooks"), list):
+            prima = len(g["hooks"])
             g["hooks"] = [h for h in g["hooks"] if id(h) not in via]
-    gruppi[:] = [g for g in gruppi if not (isinstance(g, dict) and g.get("hooks") == [])]
+            if prima and not g["hooks"]:
+                svuotati.add(id(g))
+    gruppi[:] = [g for g in gruppi if id(g) not in svuotati]
     return "aggiornato"
 
 
@@ -144,7 +148,8 @@ def main():
         cfg["hooks"] = {}
     hooks = cfg["hooks"]
     for evento, h in HOOK_ATLAS.items():
-        hooks.setdefault(evento, [])
+        if hooks.get(evento) is None:
+            hooks[evento] = []  # assente o null: vuoto
         esito = sistema_hook(hooks[evento], h)
         if esito != "ok":
             cambiato.append(f"hook {evento} {esito}: {h['command']}")
