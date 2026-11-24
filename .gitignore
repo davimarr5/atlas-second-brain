@@ -1,2 +1,26 @@
+# Atlas: su GitHub solo testo e codice. Si ignora tutto e si riammette il necessario.
+*
+!*/
+!*.md
+!*.py
+!*.txt
+!*.json
+!*.bat
+!.gitignore
+
+# Vince sulle regole sopra: privato, segreti, generati.
+.env
+*.env
+atlas-config.json
+# Generati da atlas-benvenuto.py: contengono nome, descrizione e percorsi del PC.
+claude/CLAUDE.md
+ObsidianVault/_privato/
+ObsidianVault/memory/profilo.md
+ObsidianVault/inbox/*
+!ObsidianVault/inbox/README.md
+ObsidianVault/_atlas/
+ObsidianVault/.obsidian/workspace*.json
 __pycache__/
+.venv/
 *.pyc
+*.bak

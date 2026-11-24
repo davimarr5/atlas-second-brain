@@ -15,6 +15,7 @@ Gli interessano: {{INTERESSI}}.
 - `inbox`: quello che arriva e non è ancora sistemato.
 - `memory`: profilo (`memory/profilo.md`) e registro delle decisioni (`memory/registro-decisioni.md`).
 - `_privato`: cose personali. Non va mai su GitHub.
+- `projects`: un progetto per cartella. `_atlas`: hot cache e file di servizio, li scrivono gli script.
 <!-- se:file -->
 - PDF e file pesanti: `{{CARTELLA_FILE}}`, fuori dal vault. **Mai** PDF o file pesanti dentro il vault.
 - Ogni PDF o documento che crei per {{NOME}} va in `{{CARTELLA_FILE}}\da-claude`: digli il nome del file.

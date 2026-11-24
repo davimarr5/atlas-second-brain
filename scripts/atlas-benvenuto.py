@@ -55,7 +55,7 @@ def testo(valore, campo, massimo, righe=False):
 
 
 def cartella(interesse):
-    """Nome di cartella valido su Windows, Mac e Linux, o errore."""
+    """Nome di cartella valido su Windows, o errore."""
     nome = VIETATI.sub("", interesse).strip(" .").lower()
     nome = re.sub(r"\s+", "-", nome)[:40].strip("-.")
     if not nome or set(nome) <= {"."}:
@@ -72,7 +72,9 @@ def pulisci(r):
     chi_e = testo(r.get("chi_e", ""), "chi_e", 800, righe=True)
     interessi = r.get("interessi", [])
     if isinstance(interessi, str):
-        interessi = [i for i in interessi.split(",")]
+        interessi = interessi.split(",")
+    if isinstance(interessi, list):
+        interessi = [i for i in interessi if not (isinstance(i, str) and not i.strip())]
     if not isinstance(interessi, list) or not interessi:
         raise Errore("'interessi' deve essere una lista con almeno un elemento")
     if len(interessi) > 15:
@@ -83,9 +85,13 @@ def pulisci(r):
         c = cartella(t)
         if c in FISSE:
             raise Errore(f"'{t}' è già una cartella di Atlas, scegli un altro nome")
-        if c not in cartelle:
-            puliti.append(t)
-            cartelle.append(c)
+        if c in cartelle:
+            gia = puliti[cartelle.index(c)]
+            if gia.casefold() != t.casefold():
+                raise Errore(f"'{gia}' e '{t}' danno la stessa cartella ({c}): accorciali o rendili diversi")
+            continue
+        puliti.append(t)
+        cartelle.append(c)
     file = r.get("cartella_file") or None
     if file is not None:
         file = testo(file, "cartella_file", 260)
@@ -93,6 +99,9 @@ def pulisci(r):
             raise Errore("'cartella_file' non può contenere '..'")
         if not Path(file).is_absolute():
             raise Errore("'cartella_file' deve essere un percorso completo")
+        # I due punti vanno bene solo dopo la lettera del disco (D:).
+        if re.search(r'[<>"|?*`\x00-\x1f]', file) or ":" in file[2:]:
+            raise Errore("'cartella_file' contiene caratteri non validi in un percorso")
         file = str(Path(file))
     return {"nome": nome, "chi_e": chi_e, "interessi": puliti, "cartelle": cartelle, "cartella_file": file}
 
@@ -144,16 +153,27 @@ def main():
     a = ap.parse_args()
 
     try:
-        grezze = json.loads(Path(a.risposte).read_text(encoding="utf-8")) if a.risposte else chiedi()
+        # utf-8-sig: il Blocco note e PowerShell 5.1 salvano con il BOM.
+        grezze = json.loads(Path(a.risposte).read_text(encoding="utf-8-sig")) if a.risposte else chiedi()
         d = pulisci(grezze)
         dest = Path(a.dest).resolve()
         if not dest.is_dir():
             raise Errore(f"la cartella --dest non esiste: {dest}")
+        if d["cartella_file"]:
+            f = Path(d["cartella_file"]).resolve()
+            if f == dest or dest in f.parents:
+                raise Errore("'cartella_file' deve stare fuori dalla cartella di Atlas")
         if (dest / "claude" / "CLAUDE.md").exists() and not a.sovrascrivi:
             raise Errore("questo Atlas è già personalizzato (c'è claude/CLAUDE.md). "
                          "Per rifarlo da capo aggiungi --sovrascrivi")
         claude_md = compila(MODELLO.read_text(encoding="utf-8"), d, dest)
-    except (Errore, json.JSONDecodeError, OSError) as e:
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("\nInterrotto: niente è stato scritto.")
+    except UnicodeDecodeError:
+        sys.exit("Errore: il file delle risposte non è in UTF-8. Salvalo di nuovo come UTF-8.")
+    except json.JSONDecodeError as e:
+        sys.exit(f"Errore: il file delle risposte non è un JSON valido (riga {e.lineno}, colonna {e.colno}).")
+    except (Errore, OSError) as e:
         sys.exit(f"Errore: {e}")
 
     vault = dest / "ObsidianVault"
@@ -170,6 +190,16 @@ def main():
            a.prova, a.sovrascrivi)
     scrivi(vault / "memory" / "registro-decisioni.md",
            "# Registro delle decisioni\n\nUna riga per decisione: data, argomento, cosa si è deciso e perché.\n",
+           a.prova, sovrascrivi=False)
+    scrivi(vault / "_atlas" / "hot" / "_global.md",
+           f"---
+aggiornato: {oggi}
+---
+
+# Hot cache
+
+Atlas appena installato.
+",
            a.prova, sovrascrivi=False)
     scrivi(vault / "_privato" / "README.md",
            "# Privato\n\nCose personali. Non va mai su GitHub.\n", a.prova, sovrascrivi=False)
