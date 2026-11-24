@@ -527,9 +527,9 @@ def _ultima_memoria(slug):
 
 
 def cmd_check(data):
-    """Hook Stop. Aggiorna la copia del transcript in _raw, poi blocca una volta sola
-    (stop_hook_active) se un progetto collegato ha un commit in questa sessione piu'
-    recente della sua memoria in Atlas."""
+    """Hook Stop. Blocca una volta sola (stop_hook_active) se un progetto collegato ha
+    un commit in questa sessione piu' recente della sua memoria in Atlas; poi aggiorna
+    la copia del transcript in _raw."""
     # La memoria si misura PRIMA di copiare il transcript: la copia crea il README di un
     # progetto nuovo, che altrimenti conterebbe come "memoria aggiornata".
     mancanti = []
