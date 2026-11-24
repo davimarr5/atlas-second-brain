@@ -1,0 +1,59 @@
+#!/bin/sh
+#
+# ATLAS — rete di sicurezza sui file privati.
+#
+# Il .gitignore da solo non basta: a settembre 2026 un sync di Syncthing lo ha
+# riportato a una versione che non escludeva piu' ObsidianVault/_privato/.
+# Un `git add -A` in quel momento avrebbe pubblicato le note personali.
+#
+# Questo hook non si fida del .gitignore: guarda cosa c'e' davvero in stage.
+# Se trova qualcosa di privato, blocca il commit.
+#
+# Installazione (l'hook non viene versionato da git):
+#     cp scripts/hooks/pre-commit .git/hooks/pre-commit
+#     chmod +x .git/hooks/pre-commit
+#
+# Scavalcabile con `git commit --no-verify`, ma se ti serve, fermati a pensare.
+
+trovati=$(git diff --cached --name-only |
+    grep -E '(^|/)_privato/|privato\.db$|(^|/)\.env$|(^|/)secrets\.env$|(^|/)atlas-config\.json$|^claude/CLAUDE\.md$|^claude/memoria/|(^|/)memory/profilo\.md$|/sessioni/_raw/')
+
+if [ -n "$trovati" ]; then
+    echo ""
+    echo "  COMMIT BLOCCATO — file privati in stage:"
+    echo ""
+    echo "$trovati" | sed 's/^/    /'
+    echo ""
+    echo "  Questi non devono finire su GitHub."
+    echo ""
+    echo "  Toglili dallo stage con:"
+    echo "      git restore --staged <file>"
+    echo ""
+    echo "  Se sono comparsi da soli, il .gitignore e' regredito."
+    echo "  Controlla con:  py scripts/atlas-guard.py"
+    echo ""
+    exit 1
+fi
+
+# Secondo controllo: file enormi. GitHub rifiuta oltre i 100 MB, e il vault
+# contiene ~15 GB di registrazioni e PDF che devono restare fuori dal repo.
+grossi=$(git diff --cached --name-only --diff-filter=ACM | while read -r f; do
+    [ -f "$f" ] || continue
+    dim=$(wc -c < "$f" 2>/dev/null || echo 0)
+    if [ "$dim" -gt 52428800 ]; then
+        echo "    $f ($((dim / 1048576)) MB)"
+    fi
+done)
+
+if [ -n "$grossi" ]; then
+    echo ""
+    echo "  COMMIT BLOCCATO — file sopra i 50 MB in stage:"
+    echo ""
+    echo "$grossi"
+    echo ""
+    echo "  Il repo tiene solo note e codice. I media restano fuori."
+    echo ""
+    exit 1
+fi
+
+exit 0

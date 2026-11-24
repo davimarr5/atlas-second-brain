@@ -7,6 +7,7 @@
 !*.json
 !*.bat
 !.gitignore
+!scripts/hooks/*
 
 # Vince sulle regole sopra: privato, segreti, generati.
 .env
@@ -14,6 +15,8 @@
 atlas-config.json
 # Generati da atlas-benvenuto.py: contengono nome, descrizione e percorsi del PC.
 claude/CLAUDE.md
+# Memoria automatica di Claude Code (autoMemoryDirectory).
+claude/memoria/
 ObsidianVault/_privato/
 ObsidianVault/memory/profilo.md
 ObsidianVault/inbox/*
