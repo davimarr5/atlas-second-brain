@@ -148,6 +148,9 @@ def main():
     _, in_stage = git(repo, "diff", "--cached", "--name-only")
     file = in_stage.splitlines()
     if not file:
+        _, avanti = git(repo, "rev-list", "--count", f"origin/{RAMO}..HEAD")
+        if avanti.strip() not in ("", "0"):
+            push(repo)  # un push fallito in un giro precedente
         return 0
 
     messaggio = f"auto: salvataggio automatico, {len(file)} file ({aree(file)})"

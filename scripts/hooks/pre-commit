@@ -9,8 +9,9 @@
 # Se trova qualcosa di privato, blocca il commit.
 #
 # La hot cache (ObsidianVault/_atlas/hot/*.md) passa solo se atlas-config.json dice
-# "repo_privata": true: lo scrive l'installer dopo aver collegato `origin` alla repo
-# privata di chi installa. Nella repo pubblica (e in una copia appena clonata) resta bloccata.
+# "repo_privata": true (letto come atlas-guard e atlas-autocommit; senza py vale
+# "no"). L'installer lo scrive dopo aver collegato `origin` alla repo privata di chi
+# installa. Nella repo pubblica (e in una copia appena clonata) resta bloccata.
 #
 # Attivazione (una volta, dalla cartella di Atlas):
 #     git config core.hooksPath scripts/hooks
@@ -26,7 +27,7 @@
 trap '' PIPE
 
 hot_ok='^$'  # niente da lasciar passare
-if [ -f atlas-config.json ] && grep -Eq '"repo_privata"[[:space:]]*:[[:space:]]*true' atlas-config.json; then
+if [ -f atlas-config.json ] && py -c "import json,sys; c=json.load(open('atlas-config.json',encoding='utf-8-sig')); sys.exit(0 if isinstance(c,dict) and c.get('repo_privata') is True else 1)" >/dev/null 2>&1; then
     hot_ok='^ObsidianVault/_atlas/hot/[^/]*\.md$'
 fi
 

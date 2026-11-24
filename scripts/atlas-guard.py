@@ -56,7 +56,9 @@ PERCORSI_PRIVATI = [
     "ObsidianVault/_privato/",
     "ObsidianVault/_atlas/privato.db",
     "ObsidianVault/_atlas/index.md",
+    "ObsidianVault/_atlas/index.json",
     "ObsidianVault/_atlas/hot/vecchia.txt",
+    "ObsidianVault/_atlas/hot/sotto/nota.md",
     ".env",
     "atlas-config.json",
     # Generati per chi installa: nome, descrizione, memoria, copie delle chat.
@@ -118,7 +120,9 @@ def repo_privata(repo: Path) -> bool:
 
 def check_esclusioni(repo: Path):
     print(f"\n{BOLD}{C}1. Esclusioni dei file privati{RESET}")
-    for p in PERCORSI_PRIVATI:
+    # Senza repo privata collegata anche la hot cache deve restare esclusa.
+    elenco = PERCORSI_PRIVATI + ([] if repo_privata(repo) else ["ObsidianVault/_atlas/hot/_global.md"])
+    for p in elenco:
         # check-ignore risponde 0 se il percorso e' ignorato. Funziona anche
         # su percorsi inesistenti: e' esattamente cio' che vogliamo sapere,
         # ovvero se il .gitignore li coprirebbe se comparissero.
