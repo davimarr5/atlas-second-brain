@@ -1,17 +1,16 @@
 """
 ATLAS Autocommit — Salva da solo il lavoro su git e GitHub.
 
-Prima di questo script il commit lo faceva solo Claude a fine sessione: gli
-appunti scritti a mano in Obsidian restavano fuori da git anche per giorni,
-protetti soltanto da Syncthing (che il 2/9/2026 ha riportato indietro due
-settimane di lavoro).
+Senza questo script il commit lo farebbe solo Claude a fine sessione: gli
+appunti scritti a mano in Obsidian resterebbero fuori da git anche per giorni.
 
-Gira ogni 30 minuti dal task pianificato "Atlas Autocommit" e:
+Pensato per girare ogni 30 minuti da un'attivita' pianificata di Windows
+(la creera' l'installer; per ora va creata a mano). A ogni giro:
   1. lavora solo sul ramo main
   2. si ferma se git e' a meta' di un merge/rebase o bloccato da un lock
   3. chiede ad atlas-guard.py se e' sicuro: con un problema critico (file
      privati esposti, file riportati indietro da un sync) non committa
-  4. committa tutto cio' che il .gitignore ammette (il pre-commit resta attivo)
+  4. committa tutto cio' che il .gitignore ammette (con il pre-commit, se attivo)
   5. fa push su origin main; se la rete manca, riprova al giro dopo
 
 Il registro sta in _backups/autocommit.log (fuori da git e da Syncthing).
@@ -56,9 +55,12 @@ def repo_da_config() -> str:
 
 
 def git(repo: Path, *args):
-    p = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=repo,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       creationflags=SENZA_FINESTRA)
+    try:
+        p = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=repo,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           creationflags=SENZA_FINESTRA)
+    except OSError as e:  # cartella che non esiste, git mancante
+        return 1, str(e)
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
@@ -84,7 +86,9 @@ def aree(file: list[str]) -> str:
 
 
 def motivo_per_fermarsi(repo: Path) -> str | None:
-    _, ramo = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    if not (repo / ".git").exists():
+        return f"{repo} non e' un repository git"
+    _, ramo = git(repo, "symbolic-ref", "--short", "-q", "HEAD")
     if ramo.strip() != RAMO:
         return f"ramo {ramo.strip()}, non {RAMO}"
     for nome in OPERAZIONI_IN_CORSO:
@@ -92,7 +96,8 @@ def motivo_per_fermarsi(repo: Path) -> str | None:
             return f"git occupato ({nome})"
     guard = subprocess.run([sys.executable, str(repo / "scripts" / "atlas-guard.py"),
                             "--repo", str(repo), "--quiet"],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           creationflags=SENZA_FINESTRA)
     if guard.returncode >= 2:
         return "atlas-guard ha trovato un problema critico: lancia py scripts/atlas-guard.py"
     return None

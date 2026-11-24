@@ -149,7 +149,7 @@ def frontmatter_stato(text: str) -> str:
 # ── Controlli ─────────────────────────────────────────────────────────────────
 
 def check_past_dates(vault: Path, issues: list):
-    out(f"\n{BOLD}{C}4. Date scadute ancora aperte{RESET}")
+    out(f"\n{BOLD}{C}1. Date scadute ancora aperte{RESET}")
     now = datetime.now()
     targets = ["memory/open-loops.md", "memory/projects.md"]
     found_any = False
@@ -230,7 +230,7 @@ def build_graph(notes: list):
 
 
 def check_link_quality(vault: Path, issues: list, notes: list):
-    out(f"\n{BOLD}{C}5. Qualità dei collegamenti{RESET}")
+    out(f"\n{BOLD}{C}2. Qualità dei collegamenti{RESET}")
     _, outdeg, indeg, dead = build_graph(notes)
 
     # Link morti — errori precisi
@@ -281,7 +281,7 @@ def note_real_date(vault: Path, n: dict):
 
 
 def check_stale_notes(vault: Path, issues: list, notes: list):
-    out(f"\n{BOLD}{C}6. Note stantie{RESET}")
+    out(f"\n{BOLD}{C}3. Note stantie{RESET}")
     now = datetime.now()
     fm_stale, have_fm = [], 0
     for n in notes:
@@ -310,7 +310,7 @@ def check_stale_notes(vault: Path, issues: list, notes: list):
 def check_missing_links(vault: Path, notes: list):
     """Opt-in (--suggest): titolo di B citato nel corpo di A ma non linkato.
     Filtri forti: scarta stem generici, ambigui (>1 nota), o troppo corti."""
-    out(f"\n{BOLD}{C}7. Collegamenti mancanti (suggerimenti){RESET}")
+    out(f"\n{BOLD}{C}4. Collegamenti mancanti (suggerimenti){RESET}")
     res, outdeg, _, _ = build_graph(notes)
 
     stem_count = Counter(_norm(Path(n["path"]).stem) for n in notes)

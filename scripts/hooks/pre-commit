@@ -2,21 +2,22 @@
 #
 # ATLAS — rete di sicurezza sui file privati.
 #
-# Il .gitignore da solo non basta: a settembre 2026 un sync di Syncthing lo ha
-# riportato a una versione che non escludeva piu' ObsidianVault/_privato/.
-# Un `git add -A` in quel momento avrebbe pubblicato le note personali.
+# Il .gitignore da solo non basta: un programma di sincronizzazione puo' riportarlo
+# a una versione vecchia, e un `git add -A` pubblicherebbe le note personali.
 #
 # Questo hook non si fida del .gitignore: guarda cosa c'e' davvero in stage.
 # Se trova qualcosa di privato, blocca il commit.
 #
-# Installazione (l'hook non viene versionato da git):
-#     cp scripts/hooks/pre-commit .git/hooks/pre-commit
-#     chmod +x .git/hooks/pre-commit
+# Attivazione (una volta, dalla cartella di Atlas):
+#     git config core.hooksPath scripts/hooks
+# atlas-guard.py avvisa se non e' attivo.
 #
 # Scavalcabile con `git commit --no-verify`, ma se ti serve, fermati a pensare.
 
-trovati=$(git diff --cached --name-only |
-    grep -E '(^|/)_privato/|privato\.db$|(^|/)\.env$|(^|/)secrets\.env$|(^|/)atlas-config\.json$|^claude/CLAUDE\.md$|^claude/memoria/|(^|/)memory/profilo\.md$|/sessioni/_raw/')
+# core.quotepath=false: senza, i nomi con accenti escono tra virgolette e sfuggono.
+trovati=$(git -c core.quotepath=false diff --cached --name-only |
+    grep -E '(^|/)_privato/|privato\.db$|(^|/)\.env$|(^|/)secrets\.env$|(^|/)atlas-config\.json$|^claude/CLAUDE\.md$|^claude/memoria/|(^|/)memory/profilo\.md$|/sessioni/_raw/|^ObsidianVault/_atlas/|^ObsidianVault/inbox/' |
+    grep -v '^ObsidianVault/inbox/README\.md$')
 
 if [ -n "$trovati" ]; then
     echo ""
@@ -35,9 +36,9 @@ if [ -n "$trovati" ]; then
     exit 1
 fi
 
-# Secondo controllo: file enormi. GitHub rifiuta oltre i 100 MB, e il vault
-# contiene ~15 GB di registrazioni e PDF che devono restare fuori dal repo.
-grossi=$(git diff --cached --name-only --diff-filter=ACM | while read -r f; do
+# Secondo controllo: file enormi. GitHub rifiuta oltre i 100 MB, e registrazioni
+# e PDF devono restare fuori dal repo.
+grossi=$(git -c core.quotepath=false diff --cached --name-only --diff-filter=ACM | while read -r f; do
     [ -f "$f" ] || continue
     dim=$(wc -c < "$f" 2>/dev/null || echo 0)
     if [ "$dim" -gt 52428800 ]; then

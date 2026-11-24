@@ -10,13 +10,6 @@ from pathlib import Path
 from datetime import datetime
 
 # Windows: lo stdout di default (cp1252) si blocca sui caratteri dei PDF.
-try:
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-except Exception:
-    pass
-
-# Windows: lo stdout di default (cp1252) si blocca sui caratteri dei PDF.
 # Protetto: senza console (pyw) stdout e' None.
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -182,8 +175,11 @@ def process_file(src: Path, out_dir: Path, category: str = "", force: bool = Fal
 
 def main():
     parser = argparse.ArgumentParser(description="ATLAS Convert — docx/pdf/pptx → .md")
-    parser.add_argument("--dir", "-d", help="Cartella sorgente (default: inbox/)", default="inbox")
-    parser.add_argument("--out", "-o", help="Cartella output (default: docs/)", default="docs")
+    # Di base la inbox del vault, in entrata e in uscita: e' esclusa da git, quindi un
+    # documento personale convertito non finisce su GitHub prima di essere sistemato.
+    inbox = str(Path(__file__).resolve().parents[1] / "ObsidianVault" / "inbox")
+    parser.add_argument("--dir", "-d", help="Cartella sorgente (default: la inbox del vault)", default=inbox)
+    parser.add_argument("--out", "-o", help="Cartella output (default: la inbox del vault)", default=inbox)
     parser.add_argument("--force", "-f", action="store_true", help="Sovrascrive file esistenti")
     parser.add_argument("--recursive", "-r", action="store_true", help="Cerca in sottocartelle")
     args = parser.parse_args()

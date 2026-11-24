@@ -62,16 +62,24 @@ def backup(p: Path, prova: bool):
             print(f"  copia di sicurezza: {dest}")
 
 
-def ha_hook(gruppi: list, script_cmd: str) -> bool:
-    chiave = script_cmd.split('"')[-1].strip()  # es. "context"
+def sistema_hook(gruppi: list, voce: dict) -> str:
+    """'ok' se l'hook c'e' gia', 'aggiornato' se puntava a un Atlas in un'altra
+    cartella (lo riporta qui), 'aggiunto' se mancava."""
+    chiave = voce["command"].split('"')[-1].strip()  # es. "context"
     for g in gruppi:
-        for h in g.get("hooks", []):
-            c = h.get("command", "")
-            if c.strip() == script_cmd.strip():
-                return True
-            if "atlas-session.py" in c and c.strip().endswith(chiave):
-                return True
-    return False
+        if not isinstance(g, dict) or not isinstance(g.get("hooks"), list):
+            continue
+        for h in g["hooks"]:
+            if not isinstance(h, dict):
+                continue
+            c = str(h.get("command", "")).strip()
+            if c == voce["command"].strip():
+                return "ok"
+            if "atlas-session.py" in c and c.endswith(chiave):
+                h["command"] = voce["command"]
+                return "aggiornato"
+    gruppi.append({"hooks": [{"type": "command", **voce}]})
+    return "aggiunto"
 
 
 def main():
@@ -80,7 +88,17 @@ def main():
     if not (ATLAS / "claude" / "CLAUDE.md").exists():
         print("  manca claude/CLAUDE.md: lancia prima scripts/atlas-benvenuto.py.")
         sys.exit(1)
-    CLAUDE_DIR.mkdir(exist_ok=True)
+    sp = CLAUDE_DIR / "settings.json"
+    try:
+        cfg = json.loads(sp.read_text(encoding="utf-8-sig")) if sp.exists() else {}
+    except ValueError as e:
+        sys.exit(f"settings.json non e' un JSON valido ({e}): sistemalo e rilancia. Niente e' stato cambiato.")
+    if not isinstance(cfg, dict):
+        sys.exit("settings.json non contiene un oggetto JSON: sistemalo e rilancia. Niente e' stato cambiato.")
+    if cfg.get("hooks") is not None and not isinstance(cfg["hooks"], dict):
+        sys.exit("in settings.json 'hooks' non e' un oggetto: sistemalo e rilancia. Niente e' stato cambiato.")
+    if not prova:
+        CLAUDE_DIR.mkdir(parents=True, exist_ok=True)
 
     # 1) CLAUDE.md globale
     md = CLAUDE_DIR / "CLAUDE.md"
@@ -94,24 +112,20 @@ def main():
         print("CLAUDE.md: ora importa Atlas")
 
     # 2) settings.json
-    sp = CLAUDE_DIR / "settings.json"
-    try:
-        cfg = json.loads(sp.read_text(encoding="utf-8-sig")) if sp.exists() else {}
-    except ValueError as e:
-        sys.exit(f"settings.json non e' un JSON valido ({e}): sistemalo e rilancia.")
-    if not isinstance(cfg, dict):
-        sys.exit("settings.json non contiene un oggetto JSON: sistemalo e rilancia.")
     cambiato = []
     mem = f"{ATLAS_POSIX}/claude/memoria"
     if cfg.get("autoMemoryDirectory") != mem:
         cfg["autoMemoryDirectory"] = mem
         cambiato.append(f"autoMemoryDirectory = {mem}")
-    hooks = cfg.setdefault("hooks", {})
+    if not isinstance(cfg.get("hooks"), dict):
+        cfg["hooks"] = {}
+    hooks = cfg["hooks"]
     for evento, h in HOOK_ATLAS.items():
-        gruppi = hooks.setdefault(evento, [])
-        if not ha_hook(gruppi, h["command"]):
-            gruppi.append({"hooks": [{"type": "command", **h}]})
-            cambiato.append(f"hook {evento}: {h['command']}")
+        if not isinstance(hooks.get(evento), list):
+            hooks[evento] = []
+        esito = sistema_hook(hooks[evento], h)
+        if esito != "ok":
+            cambiato.append(f"hook {evento} {esito}: {h['command']}")
     if not cambiato:
         print("settings.json: già a posto")
     else:

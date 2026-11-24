@@ -1,15 +1,13 @@
 """
 ATLAS Guard — Controllo di sicurezza del repository.
 
-Nasce dall'incidente del 2 settembre 2026: un sync di Syncthing aveva
-riportato il working tree a inizio luglio, sovrascrivendo due settimane di
-lavoro. Nessuno se n'era accorto, e il .gitignore era tornato a una versione
-che NON escludeva ObsidianVault/_privato/ ne' privato.db: un `git add -A`
-avrebbe pubblicato le note private su GitHub.
+Un programma di sincronizzazione (Syncthing, OneDrive...) puo' riportare la cartella
+a una versione vecchia senza che nessuno se ne accorga: si perde lavoro, e un
+.gitignore tornato indietro fa pubblicare con `git add -A` le note private.
 
-Controlla cinque cose, tutte in sola lettura:
+Controlla sei cose, tutte in sola lettura:
   1. le esclusioni dei file privati sono ancora attive
-  2. niente di sensibile e' tracciato o in stage
+  2. niente di sensibile e' tracciato o in stage (e il pre-commit e' attivo)
   3. nessun index.lock orfano che blocchi git in silenzio
   4. nessun file riportato indietro da un sync
   5. il lavoro non e' fermo qui da troppo tempo
@@ -64,6 +62,8 @@ PERCORSI_PRIVATI = [
     "claude/memoria/",
     "ObsidianVault/memory/profilo.md",
     "ObsidianVault/projects/esempio/sessioni/_raw/chat.jsonl",
+    "ObsidianVault/_atlas/hot/_global.md",
+    "ObsidianVault/inbox/appunto.md",
 ]
 
 # Oltre questi giorni senza commit il lavoro non e' protetto da un rollback.
@@ -80,7 +80,7 @@ def git(repo: Path, *args, check=False):
     """Esegue git e ritorna (returncode, stdout). Non solleva mai."""
     try:
         p = subprocess.run(
-            ["git", *args], cwd=repo, capture_output=True, text=True,
+            ["git", "-c", "core.quotepath=false", *args], cwd=repo, capture_output=True, text=True,
             encoding="utf-8", errors="replace", creationflags=SENZA_FINESTRA,
         )
         return p.returncode, (p.stdout or "").strip()
@@ -129,8 +129,10 @@ def check_tracciati(repo: Path):
     tutti = [l for l in (tracked + "\n" + staged).splitlines() if l.strip()]
 
     spie = ("_privato/", "privato.db", ".env", "atlas-config.json", "claude/CLAUDE.md",
-            "claude/memoria/", "memory/profilo.md", "sessioni/_raw/")
-    colpevoli = sorted({l for l in tutti if any(s in l for s in spie)})
+            "claude/memoria/", "memory/profilo.md", "sessioni/_raw/",
+            "ObsidianVault/_atlas/", "ObsidianVault/inbox/")
+    colpevoli = sorted({l for l in tutti if any(s in l for s in spie)
+                        and l != "ObsidianVault/inbox/README.md"})
 
     if colpevoli:
         for c in colpevoli:
@@ -140,6 +142,15 @@ def check_tracciati(repo: Path):
                 f"rimossi con `git rm --cached` prima di qualsiasi push")
     else:
         print(f"  {G}ok{RESET} {DIM}nessun file privato tracciato o in stage{RESET}")
+
+    _, hooks = git(repo, "config", "--get", "core.hooksPath")
+    attivo = hooks.strip().replace("\\", "/").rstrip("/") == "scripts/hooks" or \
+        (repo / ".git" / "hooks" / "pre-commit").exists()
+    if attivo:
+        print(f"  {G}ok{RESET} {DIM}pre-commit attivo{RESET}")
+    else:
+        print(f"  {Y}! pre-commit non attivo: git config core.hooksPath scripts/hooks{RESET}")
+        segnala("avviso", "pre-commit non attivo (git config core.hooksPath scripts/hooks)")
 
 
 # ── 3. index.lock orfano ──────────────────────────────────────────────────────
