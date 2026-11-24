@@ -192,14 +192,7 @@ def main():
            "# Registro delle decisioni\n\nUna riga per decisione: data, argomento, cosa si è deciso e perché.\n",
            a.prova, sovrascrivi=False)
     scrivi(vault / "_atlas" / "hot" / "_global.md",
-           f"---
-aggiornato: {oggi}
----
-
-# Hot cache
-
-Atlas appena installato.
-",
+           f"---\naggiornato: {oggi}\n---\n\n# Hot cache\n\nAtlas appena installato.\n",
            a.prova, sovrascrivi=False)
     scrivi(vault / "_privato" / "README.md",
            "# Privato\n\nCose personali. Non va mai su GitHub.\n", a.prova, sovrascrivi=False)
