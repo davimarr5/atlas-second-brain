@@ -454,7 +454,7 @@ def cmd_hot(data):
     for k in ("deciso", "aperto"):
         v = data.get(k)
         if not isinstance(v, list):
-            v = [v] if v not in (None, "") else []
+            v = [v] if v else []  # None, "", False, 0: niente
         data[k] = [str(x).strip() for x in v if str(x).strip()]
     if not any(str(data.get(k) or "").strip() for k in ("focus", "testo")) and \
             not (data["deciso"] or data["aperto"]):
