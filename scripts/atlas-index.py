@@ -2,7 +2,7 @@
 ATLAS Index — Catalogo di tutte le note del vault.
 Genera due file in _atlas/:
   - index.md   : catalogo leggibile (titolo, tag, data), raggruppato per area.
-                 Utile per navigare. Come tutto _atlas/, resta fuori da git.
+                 Utile per navigare. Come _atlas/ (tranne la hot cache), resta fuori da git.
   - index.json : stessi dati in forma machine-readable, base per BM25/retrieval.
                  Cache rigenerabile (git-ignored).
 

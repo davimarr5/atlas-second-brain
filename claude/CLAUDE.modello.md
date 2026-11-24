@@ -39,5 +39,6 @@ Quando è successo qualcosa di utile:
    riscrive per intero e altre sessioni possono averla aggiornata. Poi
    `py "{{ATLAS_POSIX}}/scripts/atlas-session.py" hot` con JSON su stdin: `scope` "global", `focus`
    (stringa), `deciso` e `aperto` (liste).
+   La hot cache va su GitHub (nella tua repo privata): niente di personale, quello va in `_privato`.
 2. Se è stata una sessione di lavoro vera: `py "{{ATLAS_POSIX}}/scripts/atlas-session.py" new --cwd "{{ATLAS_POSIX}}"`
    con JSON su stdin: `title`, `tldr`, `fatto`, `decisioni`, `prossimo`.

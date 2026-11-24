@@ -8,6 +8,10 @@
 # Questo hook non si fida del .gitignore: guarda cosa c'e' davvero in stage.
 # Se trova qualcosa di privato, blocca il commit.
 #
+# La hot cache (ObsidianVault/_atlas/hot/*.md) passa solo se atlas-config.json dice
+# "repo_privata": true: lo scrive l'installer dopo aver collegato `origin` alla repo
+# privata di chi installa. Nella repo pubblica (e in una copia appena clonata) resta bloccata.
+#
 # Attivazione (una volta, dalla cartella di Atlas):
 #     git config core.hooksPath scripts/hooks
 # atlas-guard.py avvisa se non e' attivo.
@@ -17,9 +21,18 @@
 # core.quotepath=false: senza, i nomi con accenti escono tra virgolette e sfuggono.
 # --diff-filter=ACMR: si guardano i file aggiunti o cambiati; togliere un file privato
 # dal repo (git rm --cached) deve passare.
+# Se chi lancia il commit chiude l'output presto (es. `git commit | head`), un echo fallito
+# non deve uccidere l'hook: morto per SIGPIPE, git per Windows lascerebbe passare il commit.
+trap '' PIPE
+
+hot_ok='^$'  # niente da lasciar passare
+if [ -f atlas-config.json ] && grep -Eq '"repo_privata"[[:space:]]*:[[:space:]]*true' atlas-config.json; then
+    hot_ok='^ObsidianVault/_atlas/hot/[^/]*\.md$'
+fi
+
 trovati=$(git -c core.quotepath=false diff --cached --name-only --diff-filter=ACMR |
     grep -E '(^|/)_privato/|privato\.db$|(^|/)\.env$|(^|/)secrets\.env$|(^|/)atlas-config\.json$|^claude/CLAUDE\.md$|^claude/memoria/|(^|/)memory/profilo\.md$|/sessioni/_raw/|^ObsidianVault/_atlas/|^ObsidianVault/inbox/' |
-    grep -v '^ObsidianVault/inbox/README\.md$')
+    grep -v '^ObsidianVault/inbox/README\.md$' | grep -Ev "$hot_ok")
 
 if [ -n "$trovati" ]; then
     echo ""
@@ -28,6 +41,7 @@ if [ -n "$trovati" ]; then
     echo "$trovati" | sed 's/^/    /'
     echo ""
     echo "  Questi non devono finire su GitHub."
+    echo "  (La hot cache passa solo con \"repo_privata\": true in atlas-config.json.)"
     echo ""
     echo "  Toglili dallo stage con:"
     echo "      git restore --staged <file>"

@@ -85,6 +85,15 @@ def aree(file: list[str]) -> str:
     return ", ".join(nome for nome, _ in conta.most_common(4))
 
 
+def repo_privata(repo: Path) -> bool:
+    """Come in atlas-guard: la hot cache va in git solo con "repo_privata": true."""
+    try:
+        cfg = json.loads((repo / "atlas-config.json").read_text(encoding="utf-8-sig"))
+        return isinstance(cfg, dict) and cfg.get("repo_privata") is True
+    except (OSError, ValueError):
+        return False
+
+
 def motivo_per_fermarsi(repo: Path) -> str | None:
     if not (repo / ".git").exists():
         return f"{repo} non e' un repository git"
@@ -132,6 +141,10 @@ def main():
         return 0
 
     git(repo, "add", "-A")
+    if not repo_privata(repo):
+        # Senza una repo privata collegata la hot cache resta locale: il pre-commit la
+        # bloccherebbe e con lei tutto il salvataggio.
+        git(repo, "reset", "-q", "--", "ObsidianVault/_atlas/hot")
     _, in_stage = git(repo, "diff", "--cached", "--name-only")
     file = in_stage.splitlines()
     if not file:

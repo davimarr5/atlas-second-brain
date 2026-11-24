@@ -55,6 +55,8 @@ SENZA_FINESTRA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PERCORSI_PRIVATI = [
     "ObsidianVault/_privato/",
     "ObsidianVault/_atlas/privato.db",
+    "ObsidianVault/_atlas/index.md",
+    "ObsidianVault/_atlas/hot/vecchia.txt",
     ".env",
     "atlas-config.json",
     # Generati per chi installa: nome, descrizione, memoria, copie delle chat.
@@ -62,7 +64,6 @@ PERCORSI_PRIVATI = [
     "claude/memoria/",
     "ObsidianVault/memory/profilo.md",
     "ObsidianVault/projects/esempio/sessioni/_raw/chat.jsonl",
-    "ObsidianVault/_atlas/hot/_global.md",
     "ObsidianVault/inbox/appunto.md",
 ]
 
@@ -103,6 +104,16 @@ def repo_da_config() -> str:
     return REPO_DEFAULT
 
 
+def repo_privata(repo: Path) -> bool:
+    """True se l'installer ha collegato una repo privata: solo allora la hot cache
+    puo' stare in git (come fa il pre-commit)."""
+    try:
+        cfg = json.loads((repo / "atlas-config.json").read_text(encoding="utf-8-sig"))
+        return isinstance(cfg, dict) and cfg.get("repo_privata") is True
+    except (OSError, ValueError):
+        return False
+
+
 # ── 1. Le esclusioni dei file privati reggono ancora ──────────────────────────
 
 def check_esclusioni(repo: Path):
@@ -135,8 +146,12 @@ def check_tracciati(repo: Path):
     spie = ("_privato/", "privato.db", ".env", "atlas-config.json", "claude/CLAUDE.md",
             "claude/memoria/", "memory/profilo.md", "sessioni/_raw/",
             "ObsidianVault/_atlas/", "ObsidianVault/inbox/")
+    def hot(l: str) -> bool:
+        return l.startswith("ObsidianVault/_atlas/hot/") and l.endswith(".md") and l.count("/") == 3
+
     colpevoli = sorted({l for l in tutti if any(s in l for s in spie)
-                        and l != "ObsidianVault/inbox/README.md"})
+                        and l != "ObsidianVault/inbox/README.md"
+                        and not (hot(l) and repo_privata(repo))})
 
     if colpevoli:
         for c in colpevoli:

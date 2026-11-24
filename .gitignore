@@ -21,7 +21,13 @@ ObsidianVault/_privato/
 ObsidianVault/memory/profilo.md
 ObsidianVault/inbox/*
 !ObsidianVault/inbox/README.md
-ObsidianVault/_atlas/
+ObsidianVault/_atlas/*
+# La hot cache (_atlas/hot/*.md) e' l'unica parte di _atlas che puo' andare in git, cosi'
+# passa da un PC all'altro. Il pre-commit la lascia passare solo se atlas-config.json
+# dice "repo_privata": true (lo scrive l'installer dopo aver collegato la repo privata).
+!ObsidianVault/_atlas/hot/
+ObsidianVault/_atlas/hot/*
+!ObsidianVault/_atlas/hot/*.md
 # Copie grezze delle chat.
 ObsidianVault/projects/*/sessioni/_raw/
 ObsidianVault/.obsidian/workspace*.json
