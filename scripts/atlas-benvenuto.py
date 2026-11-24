@@ -185,9 +185,23 @@ def main():
             (vault / c).mkdir(parents=True, exist_ok=True)
     scrivi(dest / "claude" / "CLAUDE.md", claude_md, a.prova, a.sovrascrivi)
     # atlas-session.py legge da qui il nome (nei messaggi a Claude) e il vault.
-    config = {"nome": d["nome"], "vault_path": vault.as_posix(), "progetti_collegati": {}}
+    # Con --sovrascrivi si tengono le voci aggiunte a mano (i progetti collegati).
+    try:
+        config = json.loads((dest / "atlas-config.json").read_text(encoding="utf-8-sig"))
+        config = config if isinstance(config, dict) else {}
+    except (OSError, ValueError):
+        config = {}
+    config["nome"] = d["nome"]
+    config.setdefault("progetti_collegati", {})
+    config.pop("cartella_file", None)
     if d["cartella_file"]:
         config["cartella_file"] = Path(d["cartella_file"]).as_posix()
+    # Se il vault e' quello accanto agli script non serve scriverlo: cosi' la cartella
+    # si puo' spostare senza che gli hook scrivano nel percorso vecchio.
+    if dest == ATLAS.resolve():
+        config.pop("vault_path", None)
+    else:
+        config["vault_path"] = vault.as_posix()
     scrivi(dest / "atlas-config.json", json.dumps(config, indent=2, ensure_ascii=False) + "\n",
            a.prova, a.sovrascrivi)
     interessi = "\n".join(f"- {i} (`{c}/`)" for i, c in zip(d["interessi"], d["cartelle"]))

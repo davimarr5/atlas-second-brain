@@ -19,6 +19,8 @@ ObsidianVault/memory/profilo.md
 ObsidianVault/inbox/*
 !ObsidianVault/inbox/README.md
 ObsidianVault/_atlas/
+# Copie grezze delle chat.
+ObsidianVault/projects/*/sessioni/_raw/
 ObsidianVault/.obsidian/workspace*.json
 __pycache__/
 .venv/

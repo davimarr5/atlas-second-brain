@@ -37,18 +37,25 @@ except Exception:
 HERE = os.path.dirname(os.path.abspath(__file__))
 ATLAS_ROOT = os.path.dirname(HERE)
 CONFIG_PATH = os.path.join(ATLAS_ROOT, "atlas-config.json")
-# Come scrivere i comandi nei messaggi per Claude: la cartella vera, non C:/Atlas.
-SESSION_CMD = "py " + os.path.join(HERE, "atlas-session.py").replace(os.sep, "/")
+# Come scrivere i comandi nei messaggi per Claude: la cartella vera, tra virgolette
+# (C:/Users/Nome Cognome/... ha gli spazi).
+SESSION_CMD = 'py "' + os.path.join(HERE, "atlas-session.py").replace(os.sep, "/") + '"'
+
+
+def leggi_config():
+    """atlas-config.json come dizionario ({} se manca o e' rotto). utf-8-sig: il Blocco
+    note e PowerShell 5.1 salvano con il BOM."""
+    try:
+        with open(CONFIG_PATH, encoding="utf-8-sig") as f:
+            cfg = json.load(f)
+        return cfg if isinstance(cfg, dict) else {}
+    except Exception:
+        return {}
 
 
 def nome_utente():
     """Il nome scritto da atlas-benvenuto.py in atlas-config.json, o 'l'utente'."""
-    try:
-        with open(CONFIG_PATH, encoding="utf-8") as f:
-            nome = str(json.load(f).get("nome") or "").strip()
-        return nome or "l'utente"
-    except Exception:
-        return "l'utente"
+    return str(leggi_config().get("nome") or "").strip() or "l'utente"
 
 PROJECT_MARKERS = (".git", "package.json", "pyproject.toml", "Cargo.toml",
                    "go.mod", "pom.xml", "build.gradle", "app.json", ".hg", ".svn")
@@ -57,13 +64,10 @@ PROJECT_MARKERS = (".git", "package.json", "pyproject.toml", "Cargo.toml",
 def load_vault():
     if os.environ.get("ATLAS_VAULT"):
         return os.path.normpath(os.environ["ATLAS_VAULT"])
-    try:
-        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-            vp = json.load(f).get("vault_path")
-        if vp:
-            return os.path.normpath(vp)
-    except Exception:
-        pass
+    vp = leggi_config().get("vault_path")
+    # Un percorso relativo finirebbe nella cartella da cui gira l'hook.
+    if isinstance(vp, str) and os.path.isabs(vp):
+        return os.path.normpath(vp)
     return os.path.join(ATLAS_ROOT, "ObsidianVault")
 
 
@@ -83,11 +87,10 @@ def _norm(p):
 def progetti_collegati():
     """{slug: cartella} da atlas-config.json: i progetti fuori da Atlas la cui
     memoria vive in Atlas/projects/<slug>/."""
-    try:
-        with open(CONFIG_PATH, encoding="utf-8") as f:
-            return dict(json.load(f).get("progetti_collegati") or {})
-    except Exception:
+    pc = leggi_config().get("progetti_collegati")
+    if not isinstance(pc, dict):
         return {}
+    return {str(s): c for s, c in pc.items() if isinstance(c, str) and c.strip()}
 
 
 def slug_collegato(cwd):
@@ -114,7 +117,8 @@ def read_stdin_json():
     try:
         raw = sys.stdin.read()
         if raw and raw.strip():
-            return json.loads(raw)
+            d = json.loads(raw)
+            return d if isinstance(d, dict) else {}
     except Exception:
         pass
     return {}
@@ -312,7 +316,6 @@ def _copia_trascritto(data):
 
 
 def cmd_archive(data):
-    cwd = data.get("cwd") or os.getcwd()
     try:
         dest = _copia_trascritto(data)
         if dest:
@@ -448,7 +451,13 @@ def _update_index(path, date, title, note_slug, data):
 def cmd_hot(data):
     """Scrive/aggiorna una hot cache. data JSON: {scope, focus, deciso:[], aperto:[], testo}."""
     scope = (data.get("scope") or "global").strip()
-    if not any(str(data.get(k) or "").strip() for k in ("focus", "testo", "deciso", "aperto")):
+    for k in ("deciso", "aperto"):
+        v = data.get(k)
+        if not isinstance(v, list):
+            v = [v] if v not in (None, "") else []
+        data[k] = [str(x).strip() for x in v if str(x).strip()]
+    if not any(str(data.get(k) or "").strip() for k in ("focus", "testo")) and \
+            not (data["deciso"] or data["aperto"]):
         # Il 12/10 una chiamata senza contenuto ha svuotato _global.md: meglio
         # fallire forte che cancellare la memoria in silenzio.
         sys.stderr.write("atlas hot: nessun contenuto (focus/testo/deciso/aperto), non scrivo.\n")
@@ -521,20 +530,19 @@ def cmd_check(data):
     """Hook Stop. Aggiorna la copia del transcript in _raw, poi blocca una volta sola
     (stop_hook_active) se un progetto collegato ha un commit in questa sessione piu'
     recente della sua memoria in Atlas."""
+    # La memoria si misura PRIMA di copiare il transcript: la copia crea il README di un
+    # progetto nuovo, che altrimenti conterebbe come "memoria aggiornata".
+    mancanti = []
+    inizio = _session_start_ts(data.get("transcript_path") or "")
+    if inizio is not None and not data.get("stop_hook_active"):
+        for slug, cartella in progetti_collegati().items():
+            c = _ultimo_commit(cartella)
+            if c and c >= inizio and _ultima_memoria(slug) < c:
+                mancanti.append((slug, cartella))
     try:
         _copia_trascritto(data)  # niente su stdout: il "block" sotto deve restare JSON valido
     except Exception as e:
         sys.stderr.write(f"atlas check: copia del transcript fallita ({e}).\n")
-    if data.get("stop_hook_active"):
-        return
-    inizio = _session_start_ts(data.get("transcript_path") or "")
-    if inizio is None:
-        return
-    mancanti = []
-    for slug, cartella in progetti_collegati().items():
-        c = _ultimo_commit(cartella)
-        if c and c >= inizio and _ultima_memoria(slug) < c:
-            mancanti.append((slug, cartella))
     if not mancanti:
         return
     elenco = ", ".join(f"{s} ({c})" for s, c in mancanti)
