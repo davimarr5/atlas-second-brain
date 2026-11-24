@@ -184,6 +184,12 @@ def main():
         if not a.prova:
             (vault / c).mkdir(parents=True, exist_ok=True)
     scrivi(dest / "claude" / "CLAUDE.md", claude_md, a.prova, a.sovrascrivi)
+    # atlas-session.py legge da qui il nome (nei messaggi a Claude) e il vault.
+    config = {"nome": d["nome"], "vault_path": vault.as_posix(), "progetti_collegati": {}}
+    if d["cartella_file"]:
+        config["cartella_file"] = Path(d["cartella_file"]).as_posix()
+    scrivi(dest / "atlas-config.json", json.dumps(config, indent=2, ensure_ascii=False) + "\n",
+           a.prova, a.sovrascrivi)
     interessi = "\n".join(f"- {i} (`{c}/`)" for i, c in zip(d["interessi"], d["cartelle"]))
     scrivi(vault / "memory" / "profilo.md",
            f"---\naggiornato: {oggi}\n---\n\n# {d['nome']}\n\n{d['chi_e']}\n\n## Interessi\n{interessi}\n",
