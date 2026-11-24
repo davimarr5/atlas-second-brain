@@ -89,7 +89,7 @@ def sistema_hook(gruppi: list, voce: dict) -> str:
         gruppi.append({"hooks": [{"type": "command", **voce}]})
         return "aggiunto"
     tieni = next((h for h in di_atlas if str(h.get("command", "")).strip() == giusto), di_atlas[0])
-    if len(di_atlas) == 1 and tieni.get("command", "").strip() == giusto:
+    if len(di_atlas) == 1 and all(tieni.get(k) == v for k, v in {"type": "command", **voce}.items()):
         return "ok"
     tieni.update({"type": "command", **voce})
     via = {id(h) for h in di_atlas if h is not tieni}
