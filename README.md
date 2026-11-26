@@ -35,7 +35,7 @@ Apri PowerShell e segui i passi nell'ordine.
 **1. Scarica Atlas** nella cartella che preferisci (qui `C:\Atlas`):
 
 ```powershell
-git clone <indirizzo di questa repo> C:\Atlas
+git clone https://github.com/davimarr5/atlas-second-brain.git C:\Atlas
 cd C:\Atlas
 py -m pip install -r requirements.txt
 ```

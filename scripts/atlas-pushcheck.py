@@ -29,7 +29,7 @@ for s in (sys.stdout, sys.stderr):
 # Gli indirizzi della repo pubblica di Atlas, nella forma di indirizzo(): host/percorso
 # (es. "github.com/account/atlas"). Si scrive qui quando la repo e' pubblicata: protegge
 # anche chi non ha il remote upstream (un fork, o origin mai rinominato).
-REPO_PUBBLICHE: tuple[str, ...] = ()
+REPO_PUBBLICHE: tuple[str, ...] = ("github.com/davimarr5/atlas-second-brain",)
 ALIAS_HOST = {"www.github.com": "github.com", "ssh.github.com": "github.com"}
 SENZA_FINESTRA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
