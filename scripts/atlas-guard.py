@@ -106,6 +106,19 @@ def repo_da_config() -> str:
     return REPO_DEFAULT
 
 
+def motivo_push(repo: Path) -> str | None:
+    """Perche' non si puo' fare push (regola in atlas-pushcheck.py), o None."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "atlas_pushcheck", Path(__file__).with_name("atlas-pushcheck.py"))
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo.motivo_per_non_pushare(repo)
+    except Exception as e:
+        return f"controllo del push non disponibile ({e})"
+
+
 def repo_privata(repo: Path) -> bool:
     """True se l'installer ha collegato una repo privata: solo allora la hot cache
     puo' stare in git (come fa il pre-commit)."""
@@ -276,8 +289,13 @@ def check_scoperto(repo: Path, max_giorni: int):
     rc, conteggio = git(repo, "rev-list", "--count", "@{u}..HEAD")
     if rc == 0 and conteggio.isdigit() and int(conteggio) > 0:
         print(f"  {Y}! {conteggio} commit non pushati{RESET}")
-        print(f"    {DIM}Sono solo su questo PC. `git push` per metterli "
-              f"al sicuro.{RESET}")
+        motivo = motivo_push(repo)
+        if motivo:
+            # Senza repo privata (o con origin = la repo pubblica) il push non va fatto.
+            print(f"    {DIM}Sono solo su questo PC, ed e' giusto cosi': {motivo}.{RESET}")
+        else:
+            print(f"    {DIM}Sono solo su questo PC. `git push` per metterli "
+                  f"al sicuro.{RESET}")
         segnala("avviso", f"{conteggio} commit non pushati")
     elif rc == 0:
         print(f"  {G}ok{RESET} {DIM}allineato con il remote{RESET}")

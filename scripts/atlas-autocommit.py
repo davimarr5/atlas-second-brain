@@ -24,6 +24,7 @@ Uso:
 import sys
 import json
 import argparse
+import importlib.util
 import subprocess
 from pathlib import Path
 from datetime import datetime
@@ -79,7 +80,7 @@ def scrivi_log(repo: Path, riga: str):
 
 
 def aree(file: list[str]) -> str:
-    """Le cartelle toccate, le piu' frequenti prima: 'lavoro, dnd'."""
+    """Le cartelle toccate, le piu' frequenti prima: 'lavoro, musica'."""
     conta = Counter()
     for f in file:
         parti = f.removeprefix("ObsidianVault/").split("/")
@@ -114,33 +115,16 @@ def motivo_per_fermarsi(repo: Path) -> str | None:
     return None
 
 
-def indirizzo(url: str) -> str:
-    """Lo stesso repo scritto in modi diversi da' la stessa stringa:
-    git@github.com:a/b.git, https://github.com/a/b/ e ssh://git@github.com/a/b -> github.com/a/b."""
-    u = url.strip().lower().rstrip("/").removesuffix(".git")
-    for prefisso in ("https://", "http://", "ssh://", "git://"):
-        u = u.removeprefix(prefisso)
-    u = u.split("@", 1)[-1]           # toglie utente@ (git@, token@)
-    return u.replace(":", "/", 1) if "/" in u.split(":", 1)[-1] else u
-
-
 def motivo_per_non_pushare(repo: Path) -> str | None:
-    """Il push parte solo verso la repo privata di chi usa Atlas, mai verso quella pubblica.
-
-    Chi clona la repo pubblica ha come `origin` la repo pubblica (o un suo fork, che su
-    GitHub e' pubblico anche lui): un push da li' metterebbe in pubblico note e decisioni.
-    Quindi serve "repo_privata": true in atlas-config.json, che si mette solo dopo aver
-    collegato origin alla propria repo privata, e origin non deve coincidere con upstream."""
-    if not repo_privata(repo):
-        return ('push spento: manca "repo_privata": true in atlas-config.json '
-                "(collega prima origin a una tua repo PRIVATA, vedi il README)")
-    rc_o, origin = git(repo, "remote", "get-url", "origin")
-    if rc_o != 0 or not origin.strip():
-        return "push spento: nessun remote origin"
-    rc_u, upstream = git(repo, "remote", "get-url", "upstream")
-    if rc_u == 0 and upstream.strip() and indirizzo(origin) == indirizzo(upstream):
-        return "push spento: origin e upstream sono la stessa repo (quella pubblica)"
-    return None
+    """La regola sta in atlas-pushcheck.py (la usano anche l'hook pre-push e guard)."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "atlas_pushcheck", Path(__file__).with_name("atlas-pushcheck.py"))
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo.motivo_per_non_pushare(repo)
+    except Exception as e:  # senza la regola non si fa push
+        return f"push spento: controllo non disponibile ({e})"
 
 
 def push(repo: Path):
@@ -165,14 +149,15 @@ def main():
         return 1 if "critico" in motivo else 0
 
     _, stato = git(repo, "status", "--porcelain")
+    if args.prova:
+        print(stato or "niente da committare")
+        motivo = motivo_per_non_pushare(repo)
+        print(motivo or "push: ammesso verso origin")
+        return 0
     if not stato.strip():
         rc_av, avanti = git(repo, "rev-list", "--count", f"origin/{RAMO}..HEAD")
         if rc_av == 0 and avanti.strip() not in ("", "0"):
             push(repo)  # un push fallito in un giro precedente
-        return 0
-
-    if args.prova:
-        print(stato)
         return 0
 
     git(repo, "add", "-A")

@@ -55,10 +55,17 @@ git config core.hooksPath scripts/hooks
 py scripts/atlas-setup-claude.py
 ```
 
-Il primo comando attiva il controllo che blocca i commit con file privati. Il secondo fa
-importare il tuo `CLAUDE.md` da `~/.claude/CLAUDE.md`, sposta lì la memoria automatica di Claude
-Code e aggiunge tre hook (inizio chat, fine chat, fine risposta). Prima di toccare i file salva
-una copia `.bak-<data>`; gli altri tuoi hook restano com'erano. Puoi rilanciarlo quando vuoi.
+Il primo comando attiva due controlli di git: uno blocca i commit con file privati, l'altro
+blocca ogni push che non va verso la tua repo privata (anche fatto a mano o da Claude).
+
+Il secondo prepara Claude Code:
+- **sostituisce** `~/.claude/CLAUDE.md` con una riga che importa il tuo `claude/CLAUDE.md`
+  (se ne avevi uno, resta nella copia `CLAUDE.md.bak-<data>`: riporta lì quello che ti serve);
+- in `~/.claude/settings.json` fa usare a Claude Code la cartella `claude/memoria/` di Atlas
+  per la memoria automatica (i ricordi che aveva già restano dove erano, non li sposta);
+- aggiunge tre hook (inizio chat, fine chat, fine risposta). Gli altri tuoi hook restano com'erano.
+
+Prima di toccare i file ne salva una copia `.bak-<data>`. Puoi rilanciarlo quando vuoi.
 
 **4. Collega la tua repo privata.** Crea su GitHub una repo nuova, **privata** e vuota, poi:
 
@@ -69,13 +76,13 @@ git push -u origin main
 ```
 
 Quando `origin` è la tua repo privata, e solo allora, apri `atlas-config.json` e aggiungi
-`"repo_privata": true`. Così il salvataggio automatico può fare push, e la hot cache viaggia
-con te da un PC all'altro. Per quest'ultima crea anche il file
+`"repo_privata": true`. Senza, nessun push parte. Se vuoi che anche la hot cache vada nella
+tua repo privata (così la ritrovi sugli altri PC), crea poi il file
 `ObsidianVault\_atlas\hot\.gitignore` con dentro una riga sola: `!*.md`.
 
 `upstream` resta collegato a questa repo: ti serve per scaricare gli aggiornamenti
-(`git pull upstream main`). Il salvataggio automatico rifiuta il push se `origin` e `upstream`
-sono la stessa repo.
+(`git pull upstream main`). Ogni push verso `upstream`, o verso un indirizzo uguale al suo,
+viene rifiutato.
 
 **5. Controlla che sia tutto a posto.**
 
@@ -93,7 +100,18 @@ volta che gira, anche le note scritte a mano in Obsidian. Per farlo girare ogni 
 schtasks /Create /SC MINUTE /MO 30 /TN "Atlas autocommit" /TR "pyw C:\Atlas\scripts\atlas-autocommit.py"
 ```
 
-Cambia `C:\Atlas` se l'hai messo altrove. Il registro sta in `_backups\autocommit.log`.
+Cambia `C:\Atlas` se l'hai messo altrove. Se il percorso contiene spazi servono le virgolette
+interne: `/TR "pyw \"C:\Cartella con spazi\Atlas\scripts\atlas-autocommit.py\""`. Il registro
+sta in `_backups\autocommit.log`. Per vedere cosa farebbe senza toccare niente:
+`py scripts/atlas-autocommit.py --prova`.
+
+## Su un secondo PC
+
+Clona la **tua repo privata** (non questa), poi rifai i passi 2 e 3 e la parte del passo 4
+su `atlas-config.json` e su `ObsidianVault\_atlas\hot\.gitignore`: la configurazione, il
+`CLAUDE.md` generato e quel `.gitignore` restano sul PC e non viaggiano con la repo. Finché non
+li rimetti, `atlas-guard.py` segnala la hot cache come file privato in git e il salvataggio
+automatico si ferma: è voluto.
 
 ## Cosa resta sul tuo PC e cosa va su GitHub
 
@@ -105,11 +123,12 @@ decisioni, script. Restano sempre sul PC:
 | Il tuo `CLAUDE.md` e la configurazione | `claude/CLAUDE.md`, `atlas-config.json` |
 | La memoria automatica di Claude Code | `claude/memoria/` |
 | Profilo e cose personali | `ObsidianVault/memory/profilo.md`, `ObsidianVault/_privato/` |
-| Copie grezze delle chat, indici, file in arrivo | `projects/*/sessioni/_raw/`, `_atlas/`, `inbox/` |
+| Copie grezze delle chat, indici, file in arrivo | `projects/*/sessioni/_raw/`, `_atlas/` (tranne la hot cache, se l'hai attivata al passo 4), `inbox/` |
 | Chiavi e password | da nessuna parte: non metterle mai in Atlas |
 
-Le protezioni sono tre, una dietro l'altra: il `.gitignore`, il controllo prima di ogni commit
-(`scripts/hooks/pre-commit`, blocca anche un `git add -f`) e `atlas-guard.py`, che segnala come
+Le protezioni sono quattro, una dietro l'altra: il `.gitignore`, il controllo prima di ogni
+commit (`scripts/hooks/pre-commit`, blocca anche un `git add -f`), quello prima di ogni push
+(`scripts/hooks/pre-push`, solo verso la tua repo privata) e `atlas-guard.py`, che segnala come
 critico un file privato finito in git.
 
 ## Gli script
@@ -120,6 +139,7 @@ critico un file privato finito in git.
 | `atlas-setup-claude.py` | collega Atlas a Claude Code (CLAUDE.md, memoria, hook) |
 | `atlas-session.py` | hook delle chat: carica la memoria, archivia, scrive note e hot cache |
 | `atlas-autocommit.py` | salva il lavoro in git e fa push solo verso la repo privata |
+| `atlas-pushcheck.py` | la regola del push, usata dall'hook pre-push, da autocommit e da guard |
 | `atlas-guard.py` | controlla che niente di privato sia esposto e che il sync non abbia fatto danni |
 | `atlas-doctor.py` | check-up del vault: link rotti, note orfane, cartelle |
 | `atlas-index.py` | indice del vault |

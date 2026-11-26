@@ -1,0 +1,24 @@
+#!/bin/sh
+#
+# ATLAS — il push parte solo verso la repo PRIVATA di chi usa Atlas.
+#
+# Chi clona la repo pubblica di Atlas ha come origin la repo pubblica (o un suo fork,
+# pubblico anche lui): un `git push` da li' pubblicherebbe note e decisioni. Questo hook
+# vale per ogni push, anche fatto a mano o da Claude: la regola sta in
+# scripts/atlas-pushcheck.py (la stessa di atlas-autocommit e atlas-guard).
+#
+# Git passa il nome del remote ($1) e l'indirizzo dove manda davvero ($2).
+# Senza py il push si blocca: meglio un push in meno che una nota in pubblico.
+# Si attiva con `git config core.hooksPath scripts/hooks` (passo 3 del README).
+
+trap '' PIPE
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+if ! py -I scripts/atlas-pushcheck.py "$2"; then
+    echo ""
+    echo "  PUSH BLOCCATO verso $1 ($2)."
+    echo "  Atlas si salva solo nella tua repo privata: vedi il passo 4 del README."
+    echo ""
+    exit 1
+fi
+exit 0
