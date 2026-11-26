@@ -10,6 +10,7 @@
 # Git passa il nome del remote ($1) e l'indirizzo dove manda davvero ($2).
 # Senza py il push si blocca: meglio un push in meno che una nota in pubblico.
 # Si attiva con `git config core.hooksPath scripts/hooks` (passo 3 del README).
+# Scavalcabile con `git push --no-verify`: se ti serve, fermati a pensare.
 
 trap '' PIPE
 cd "$(git rev-parse --show-toplevel)" || exit 1

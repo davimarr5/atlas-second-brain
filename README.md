@@ -56,7 +56,9 @@ py scripts/atlas-setup-claude.py
 ```
 
 Il primo comando attiva due controlli di git: uno blocca i commit con file privati, l'altro
-blocca ogni push che non va verso la tua repo privata (anche fatto a mano o da Claude).
+blocca ogni push di git che non va verso la tua repo privata, anche fatto a mano o da Claude.
+Non li ferma `git push --no-verify`, né un caricamento fatto senza git (dal sito di GitHub o
+da un suo strumento): lì conta solo che tu non lo faccia.
 
 Il secondo prepara Claude Code:
 - **sostituisce** `~/.claude/CLAUDE.md` con una riga che importa il tuo `claude/CLAUDE.md`
@@ -67,18 +69,23 @@ Il secondo prepara Claude Code:
 
 Prima di toccare i file ne salva una copia `.bak-<data>`. Puoi rilanciarlo quando vuoi.
 
-**4. Collega la tua repo privata.** Crea su GitHub una repo nuova, **privata** e vuota, poi:
+**4. Collega la tua repo privata.** Crea su GitHub una repo nuova, **privata** e vuota, poi
+sposta `origin` su di lei:
 
 ```powershell
 git remote rename origin upstream
 git remote add origin https://github.com/<tuo-account>/<tua-repo-privata>.git
+```
+
+Ora, e solo ora che `origin` è la tua repo privata, apri `atlas-config.json` e aggiungi
+`"repo_privata": true` (senza, nessun push parte). Poi fai il primo push:
+
+```powershell
 git push -u origin main
 ```
 
-Quando `origin` è la tua repo privata, e solo allora, apri `atlas-config.json` e aggiungi
-`"repo_privata": true`. Senza, nessun push parte. Se vuoi che anche la hot cache vada nella
-tua repo privata (così la ritrovi sugli altri PC), crea poi il file
-`ObsidianVault\_atlas\hot\.gitignore` con dentro una riga sola: `!*.md`.
+Se vuoi che anche la hot cache vada nella tua repo privata (così la ritrovi sugli altri PC),
+crea infine il file `ObsidianVault\_atlas\hot\.gitignore` con dentro una riga sola: `!*.md`.
 
 `upstream` resta collegato a questa repo: ti serve per scaricare gli aggiornamenti
 (`git pull upstream main`). Ogni push verso `upstream`, o verso un indirizzo uguale al suo,

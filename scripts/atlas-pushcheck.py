@@ -45,6 +45,8 @@ def indirizzo(url: str) -> str:
         host, percorso = (parti.hostname or ""), parti.path
     elif len(u) > 1 and u[1] == ":" and u[0].isalpha():    # C:/... (Windows)
         host, percorso = "", u
+    elif len(u) > 2 and u[0] == "/" and u[1].isalpha() and u[2] == "/":  # /c/... (Git Bash)
+        host, percorso = "", f"{u[1]}:{u[2:]}"
     elif ":" in u.split("/", 1)[0]:                         # git@host:a/b (forma scp)
         host, percorso = u.split(":", 1)
         host = host.rsplit("@", 1)[-1]
@@ -94,11 +96,30 @@ def motivo_per_non_pushare(repo: Path, destinazioni: list[str] | None = None) ->
         destinazioni = [r.strip() for r in out.splitlines() if r.strip()] if rc == 0 else []
         if not destinazioni:
             return "push spento: nessun remote origin"
-    pubbliche = set(REPO_PUBBLICHE) | {indirizzo(u) for u in indirizzi_remote(repo, "upstream")}
+    upstream = {indirizzo(assoluto(repo, u)) for u in indirizzi_remote(repo, "upstream")}
+    # Per REPO_PUBBLICHE conta solo account/repo: con un alias SSH (git@github-lavoro:a/b)
+    # l'host cambia ma la repo e' la stessa.
+    pubbliche = {account_repo(u) for u in REPO_PUBBLICHE}
     for d in destinazioni:
-        if indirizzo(d) in pubbliche:
+        dove = indirizzo(assoluto(repo, d))
+        if dove in upstream or account_repo(dove) in pubbliche:
             return f"push spento: {d} e' la repo pubblica di Atlas, non la tua repo privata"
     return None
+
+
+def account_repo(dove: str) -> str:
+    """'github.com/a/b' -> 'a/b': le ultime due parti dell'indirizzo normalizzato."""
+    return "/".join(dove.split("/")[-2:])
+
+
+def assoluto(repo: Path, url: str) -> str:
+    """Un percorso relativo (../pub.git) si legge dalla cartella di Atlas, come fa git."""
+    u = url.strip()
+    if "://" in u or ":" in u.replace("\\", "/").split("/", 1)[0] or not u:
+        return u                      # URL, forma scp o percorso con lettera di disco
+    if u.startswith(("/", "\\")):
+        return u
+    return str((repo / u).resolve())
 
 
 def main():

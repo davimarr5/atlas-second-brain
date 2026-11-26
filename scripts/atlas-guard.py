@@ -183,12 +183,12 @@ def check_tracciati(repo: Path):
     cartella = Path(hooks.strip()).expanduser() if hooks.strip() else repo / ".git" / "hooks"
     if not cartella.is_absolute():
         cartella = repo / cartella
-    attivo = (cartella / "pre-commit").is_file()
-    if attivo:
-        print(f"  {G}ok{RESET} {DIM}pre-commit attivo{RESET}")
-    else:
-        print(f"  {Y}! pre-commit non attivo: git config core.hooksPath scripts/hooks{RESET}")
-        segnala("avviso", "pre-commit non attivo (git config core.hooksPath scripts/hooks)")
+    for hook in ("pre-commit", "pre-push"):
+        if (cartella / hook).is_file():
+            print(f"  {G}ok{RESET} {DIM}{hook} attivo{RESET}")
+        else:
+            print(f"  {Y}! {hook} non attivo: git config core.hooksPath scripts/hooks{RESET}")
+            segnala("avviso", f"{hook} non attivo (git config core.hooksPath scripts/hooks)")
 
 
 # ── 3. index.lock orfano ──────────────────────────────────────────────────────
@@ -290,9 +290,11 @@ def check_scoperto(repo: Path, max_giorni: int):
     if rc == 0 and conteggio.isdigit() and int(conteggio) > 0:
         print(f"  {Y}! {conteggio} commit non pushati{RESET}")
         motivo = motivo_push(repo)
-        if motivo:
+        if motivo and ("repo_privata" in motivo or "repo pubblica" in motivo):
             # Senza repo privata (o con origin = la repo pubblica) il push non va fatto.
             print(f"    {DIM}Sono solo su questo PC, ed e' giusto cosi': {motivo}.{RESET}")
+        elif motivo:
+            print(f"    {Y}Sono solo su questo PC e il push non puo' partire: {motivo}.{RESET}")
         else:
             print(f"    {DIM}Sono solo su questo PC. `git push` per metterli "
                   f"al sicuro.{RESET}")
