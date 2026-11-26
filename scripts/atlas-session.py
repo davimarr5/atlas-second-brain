@@ -552,7 +552,8 @@ def cmd_check(data):
               f"progetti/<slug>, focus, deciso, aperto), se serve README / da-fare / "
               f"decisioni in projects/<slug>/, e una nota di sessione (... new --cwd "
               f"<cartella del progetto>). Memoria automatica: niente anteprima. "
-              f"Poi commit + push di Atlas.")
+              f"Poi commit di Atlas; il push solo se origin e' la tua repo privata "
+              f"(\"repo_privata\": true in atlas-config.json).")
     print(json.dumps({"decision": "block", "reason": motivo}))
 
 

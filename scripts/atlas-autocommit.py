@@ -11,7 +11,9 @@ Pensato per girare ogni 30 minuti da un'attivita' pianificata di Windows
   3. chiede ad atlas-guard.py se e' sicuro: con un problema critico (file
      privati esposti, file riportati indietro da un sync) non committa
   4. committa tutto cio' che il .gitignore ammette (con il pre-commit, se attivo)
-  5. fa push su origin main; se la rete manca, riprova al giro dopo
+  5. fa push su origin main, ma solo verso la repo PRIVATA di chi usa Atlas:
+     serve "repo_privata": true in atlas-config.json e origin diverso da
+     upstream (la repo pubblica). Se la rete manca, riprova al giro dopo
 
 Il registro sta in _backups/autocommit.log (fuori da git e da Syncthing).
 
@@ -112,7 +114,40 @@ def motivo_per_fermarsi(repo: Path) -> str | None:
     return None
 
 
+def indirizzo(url: str) -> str:
+    """Lo stesso repo scritto in modi diversi da' la stessa stringa:
+    git@github.com:a/b.git, https://github.com/a/b/ e ssh://git@github.com/a/b -> github.com/a/b."""
+    u = url.strip().lower().rstrip("/").removesuffix(".git")
+    for prefisso in ("https://", "http://", "ssh://", "git://"):
+        u = u.removeprefix(prefisso)
+    u = u.split("@", 1)[-1]           # toglie utente@ (git@, token@)
+    return u.replace(":", "/", 1) if "/" in u.split(":", 1)[-1] else u
+
+
+def motivo_per_non_pushare(repo: Path) -> str | None:
+    """Il push parte solo verso la repo privata di chi usa Atlas, mai verso quella pubblica.
+
+    Chi clona la repo pubblica ha come `origin` la repo pubblica (o un suo fork, che su
+    GitHub e' pubblico anche lui): un push da li' metterebbe in pubblico note e decisioni.
+    Quindi serve "repo_privata": true in atlas-config.json, che si mette solo dopo aver
+    collegato origin alla propria repo privata, e origin non deve coincidere con upstream."""
+    if not repo_privata(repo):
+        return ('push spento: manca "repo_privata": true in atlas-config.json '
+                "(collega prima origin a una tua repo PRIVATA, vedi il README)")
+    rc_o, origin = git(repo, "remote", "get-url", "origin")
+    if rc_o != 0 or not origin.strip():
+        return "push spento: nessun remote origin"
+    rc_u, upstream = git(repo, "remote", "get-url", "upstream")
+    if rc_u == 0 and upstream.strip() and indirizzo(origin) == indirizzo(upstream):
+        return "push spento: origin e upstream sono la stessa repo (quella pubblica)"
+    return None
+
+
 def push(repo: Path):
+    motivo = motivo_per_non_pushare(repo)
+    if motivo:
+        scrivi_log(repo, motivo)
+        return
     rc, out = git(repo, "push", "origin", RAMO)
     if rc != 0:
         scrivi_log(repo, f"push non riuscito, riprovo al prossimo giro: {out.strip()[-200:]}")
